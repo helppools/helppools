@@ -1815,6 +1815,28 @@ function getDirectStageEndDate(startedAt, durationDays) {
     durationDays * 24 * 60 * 60 * 1000
   );
 }
+// $30 PACKAGE SPECIAL TIMER RULE DEPLOYMENT TIME
+// Existing users ke Stage 5 ka start time
+const DIRECT_STAGE_RULE_V2_CUTOFF =
+  new Date("2026-11-29T16:40:00+05:30");
+
+// India ke agle calendar day ki midnight (00:00 IST)
+function getNextIndiaMidnight(date) {
+  const IST_OFFSET = 5.5 * 60 * 60 * 1000;
+
+  const indiaDate = new Date(
+    new Date(date).getTime() + IST_OFFSET
+  );
+
+  const nextMidnightUTC = Date.UTC(
+    indiaDate.getUTCFullYear(),
+    indiaDate.getUTCMonth(),
+    indiaDate.getUTCDate() + 1,
+    0, 0, 0, 0
+  );
+
+  return new Date(nextMidnightUTC - IST_OFFSET);
+}
 
 async function getQualifiedDirectCount(userId) {
   const directUsers = await User.find({
@@ -1940,9 +1962,196 @@ if (
   directQualificationTime = new Date();
 }
 
+
+// ================================================
+// SPECIAL RULE: ONLY $30 PACKAGE
+// STAGE 1-4 INSTANT COMPLETE, STAGE 5 START
+// ================================================
+
+if (Number(packageAmount) === 30) {
+ const cutoffDate = DIRECT_STAGE_RULE_V2_CUTOFF;
+
+  const qualificationDate =
+    new Date(directQualificationTime);
+
+  const isExistingUser =
+    qualificationDate <= cutoffDate;
+
+  // Existing user: deployment time
+  // New user: qualification ke agle din 00:00 IST
+  const stage5StartAt = isExistingUser
+    ? cutoffDate
+    : getNextIndiaMidnight(qualificationDate);
+
+  const now = new Date();
+
+  // Stage 1-4 ko complete mark karo.
+  for (let stageNumber = 1; stageNumber <= 4; stageNumber++) {
+    const filter = {
+      userId: Number(user.userId),
+      packageAmount: 30,
+      stageNumber
+    };
+
+    await DirectStageTimer.findOneAndUpdate(
+      filter,
+      {
+        $set: {
+          requiredDirects,
+          matchingDirects,
+          endsAt: isExistingUser
+            ? cutoffDate
+            : qualificationDate,
+          completed: true
+        },
+        $setOnInsert: {
+          userId: Number(user.userId),
+          packageAmount: 30,
+          stageNumber,
+          startedAt: qualificationDate
+        }
+      },
+      {
+        upsert: true,
+        returnDocument: "after",
+        setDefaultsOnInsert: true
+      }
+    );
+  }
+
+  // Stage 5: agar pehle se exist karta hai,
+  // uska timer bilkul reset nahi karna.
+  const stage5Filter = {
+    userId: Number(user.userId),
+    packageAmount: 30,
+    stageNumber: 5
+  };
+
+  let stage5Timer = await DirectStageTimer.findOne(
+    stage5Filter
+  );
+
+  if (!stage5Timer) {
+    const stage5EndAt = getDirectStageEndDate(
+      stage5StartAt,
+      getDirectStageDays(5)
+    );
+
+    stage5Timer = await DirectStageTimer.findOneAndUpdate(
+      stage5Filter,
+      {
+        $setOnInsert: {
+          userId: Number(user.userId),
+          packageAmount: 30,
+          stageNumber: 5,
+          requiredDirects,
+          matchingDirects,
+          startedAt: stage5StartAt,
+          endsAt: stage5EndAt,
+          completed: now >= stage5EndAt
+        }
+      },
+      {
+        upsert: true,
+        returnDocument: "after",
+        setDefaultsOnInsert: true
+      }
+    );
+  }
+
+  // Stage 5 ke baad existing sequential logic
+  // Stage 6-14 ko handle karega.
+   // Stage 6-14: existing sequential timer logic
+  let previousStageCompleted =
+    Boolean(stage5Timer.completed);
+
+  let previousStageEndDate =
+    stage5Timer.endsAt;
+
+  for (let stageNumber = 6; stageNumber <= 14; stageNumber++) {
+    if (!previousStageCompleted) {
+      break;
+    }
+
+    let timer = await DirectStageTimer.findOne({
+      userId: Number(user.userId),
+      packageAmount: 30,
+      stageNumber
+    });
+
+    if (!timer) {
+      const startedAt = new Date(previousStageEndDate);
+      const endsAt = getDirectStageEndDate(
+        startedAt,
+        getDirectStageDays(stageNumber)
+      );
+
+      timer = await DirectStageTimer.findOneAndUpdate(
+        {
+          userId: Number(user.userId),
+          packageAmount: 30,
+          stageNumber
+        },
+        {
+          $setOnInsert: {
+            userId: Number(user.userId),
+            packageAmount: 30,
+            stageNumber,
+            requiredDirects,
+            matchingDirects,
+            startedAt,
+            endsAt,
+            completed: now >= endsAt
+          }
+        },
+        {
+          upsert: true,
+          returnDocument: "after",
+          setDefaultsOnInsert: true
+        }
+      );
+    } else {
+      // Existing Stage 6-14 dates ko reset nahi karna.
+      timer.matchingDirects = matchingDirects;
+
+      if (
+        timer.endsAt &&
+        now >= new Date(timer.endsAt)
+      ) {
+        timer.completed = true;
+      }
+
+      await timer.save();
+    }
+
+    previousStageCompleted = Boolean(timer.completed);
+    previousStageEndDate = timer.endsAt;
+  }
+
+  const allTimers = await DirectStageTimer.find({
+    userId: Number(user.userId),
+    packageAmount: 30
+  }).sort({ stageNumber: 1 });
+
+  return {
+    matchingDirects,
+    timers: allTimers.map(timer => ({
+      stageNumber: timer.stageNumber,
+      requiredDirects: timer.requiredDirects,
+      matchingDirects,
+      startedAt: timer.startedAt,
+      endsAt: timer.endsAt,
+      completed: Boolean(timer.completed)
+    }))
+  };
+}
+
   // Sequential Stage 1 to Stage 14
   let previousStageCompleted = true;
   let previousStageEndDate = null;
+
+
+  
 
   for (let stageNumber = 1; stageNumber <= 14; stageNumber++) {
     const durationDays = getDirectStageDays(stageNumber);
@@ -1959,28 +2168,7 @@ if (
       break;
     }
 
-  //  if (!timer) {
-  // const startedAt = previousStageEndDate
-  //   ? new Date(previousStageEndDate)
-  //   : new Date(directQualificationTime);
-
-  // const endsAt = getDirectStageEndDate(
-  //   startedAt,
-  //   durationDays
-  // );
-
-  //     timer = await DirectStageTimer.create({
-  //       userId: Number(user.userId),
-  //       packageAmount: Number(packageAmount),
-  //       stageNumber,
-  //       requiredDirects,
-  //       matchingDirects,
-  //       startedAt,
-  //       endsAt,
-  //       completed: false
-  //     });
-  //   }
-
+ 
 
 
 if (!timer) {
@@ -2192,171 +2380,7 @@ const remainingDirects = Math.max(
 }
 
 
-// async function checkPackageDirectEligibility(user, requiredPackage) {
-//   const userPackage = Number(requiredPackage);
-
-// const requiredDirects =
-//   getPackageRequiredDirects(userPackage);
-
-//   const PACKAGE_LEVELS = [30, 60, 120, 240, 480, 960];
-
-//   if (!PACKAGE_LEVELS.includes(userPackage)) {
-//     return {
-//       allowed: false,
-//       message: "Invalid package selected.",
-//       packageAmount: userPackage,
-//       matchingDirects: 0,
-//       requiredDirects
-//     };
-//   }
-
-//   // User ke direct referrals
-//   const directUsers = await User.find({
-//     sponsorId: user.userId
-//   })
-//     .select("userId topUpAmount packages")
-//     .lean();
-
-//   const directIds = directUsers.map(item => item.userId);
-
-//   // $30 active/completed package wale directs
-//   const subscriptions = directIds.length
-//     ? await PackageSubscription.find({
-//         userId: { $in: directIds },
-//         packageAmount: 30,
-//         status: { $in: ["ACTIVE", "COMPLETED"] }
-//       })
-//         .select("userId packageAmount activatedAt purchasedAt createdAt")
-//         .lean()
-//     : [];
-
-//   const matchingDirectIds = new Set(
-//     subscriptions.map(item => Number(item.userId))
-//   );
-
-//   // Legacy package support
-//   for (const direct of directUsers) {
-//     const legacyAmounts = [
-//       Number(direct.topUpAmount || 0),
-//       ...(Array.isArray(direct.packages)
-//         ? direct.packages.map(item => Number(item.amount || 0))
-//         : [])
-//     ];
-
-//     if (legacyAmounts.includes(30)) {
-//       matchingDirectIds.add(Number(direct.userId));
-//     }
-//   }
-
-//   const matchingDirects = matchingDirectIds.size;
-
-
-//   // ==========================================
-// // ACTUAL SECOND QUALIFIED DIRECT ACTIVATION
-// // ==========================================
-
-// const qualifiedDirectActivationDates = [];
-
-// for (const directId of matchingDirectIds) {
-//   const directSubscriptions = subscriptions.filter(
-//     subscription =>
-//       Number(subscription.userId) === Number(directId)
-//   );
-
-//   const activationDate = directSubscriptions
-//     .map(subscription =>
-//       subscription.activatedAt ||
-//       subscription.purchasedAt ||
-//       subscription.createdAt
-//     )
-//     .filter(Boolean)
-//     .map(date => new Date(date))
-//     .filter(date => !isNaN(date.getTime()))
-//     .sort((a, b) => a - b)[0];
-
-//   if (activationDate) {
-//     qualifiedDirectActivationDates.push(
-//       activationDate
-//     );
-//   }
-// }
-
-// qualifiedDirectActivationDates.sort(
-//   (a, b) => a - b
-// );
-
-// const eligibilityAchievedAt =
-//   qualifiedDirectActivationDates.length >= requiredDirects
-//     ? qualifiedDirectActivationDates[requiredDirects - 1]
-//     : null;
-
-
-//   // 2 qualified directs hone chahiye
-//   if (matchingDirects < requiredDirects) {
-//     return {
-//       allowed: false,
-//       message:
-//   `Your $${userPackage} package requires ${requiredDirects} ` +
-//   `direct referrals with an active $30 package. ` +
-//   `Matching: ${matchingDirects}/${requiredDirects}.`,
-//   packageAmount: userPackage,
-//       directPackage: 30,
-//       matchingDirects,
-//       requiredDirects
-//     };
-//   }
-
-//   // =========================================
-//   // SEPARATE ELIGIBILITY HISTORY TRACKER
-//   // =========================================
-
-//   let history = await DirectEligibilityHistory.findOne({
-//     userId: Number(user.userId),
-//       packageAmount: Number(requiredPackage)
-
-//   });
-
-//   if (!history) {
-//     history = new DirectEligibilityHistory({
-//       userId: Number(user.userId),
-//           packageAmount: userPackage,
-//       requiredDirects,
-//       achieved: false,
-//       achievedAt: null,
-//       qualifyingDirectIds: []
-//     });
-//   }
-
-//   // Qualification complete hone par timestamp save karo.
-//   // Timestamp eligible direct package activation se derive hoga.
-//  // =========================================
-// // SAVE DIRECT ELIGIBILITY ACHIEVEMENT TIME
-// // =========================================
-
-// if (!history.achieved && matchingDirects >= requiredDirects) {
-//   history.achieved = true;
-
-//   // Actual second qualified direct activation time
-//   history.achievedAt =
-//     eligibilityAchievedAt || new Date();
-
-//   history.qualifyingDirectIds = [
-//     ...matchingDirectIds
-//   ].slice(0, requiredDirects);
-
-//   await history.save();
-// }
-
-//   return {
-//     allowed: true,
-//     message: "Package eligibility completed.",
-//     packageAmount: userPackage,
-//     matchingDirects,
-//     requiredDirects,
-//     eligibilityAchieved: history.achieved,
-//     eligibilityAchievedAt: history.achievedAt
-//   };
-// }
+ 
 
 
 
