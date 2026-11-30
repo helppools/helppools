@@ -2681,19 +2681,20 @@ const TopUpModal = ({ onClose, onTopUpSuccess }) => {
   // Check whether selected package is already activated
  
   // Check existing original package
- const isBought =
+ 
+const isBought =
   userInfo?.packages?.some(
     (p) => Number(p.amount) === Number(selectedAmount)
   ) || false;
 
 const isEligible30Retopup =
   Number(selectedAmount) === 30 &&
-  userInfo?.retopupEligible30 === true &&
   Boolean(userInfo?.retopupSubscriptionId);
 
 const canRetopup = isBought && isEligible30Retopup;
 
 const isBlockedAsAlreadyBought = isBought && !canRetopup;
+
 
 
   // Fetch target user

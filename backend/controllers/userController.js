@@ -93,42 +93,28 @@ exports.getUserById = async (req, res) => {
     // Any stage from Stage 6 onward: RUNNING or ACHIEVED
     // =========================================================
 
-    let retopupEligible30 = false;
-    let retopupSubscriptionId = null;
+  // =========================================================
+// $30 RETOPUP ELIGIBILITY
+// No Stage 5 or Stage 6 condition
+// Only active $30 subscription required
+// =========================================================
 
-    const original30Subscription = await PackageSubscription.findOne({
-      userId: targetUserId,
-      packageAmount: 30,
-      status: "ACTIVE",
-      $and: [
-        {
-          stages: {
-            $elemMatch: {
-              stageNumber: 5,
-              status: "ACHIEVED"
-            }
-          }
-        },
-        {
-          stages: {
-            $elemMatch: {
-              stageNumber: { $gte: 6 },
-              status: {
-                $in: ["RUNNING", "ACHIEVED"]
-              }
-            }
-          }
-        }
-      ]
-    })
-      .select("_id")
-      .sort({ createdAt: -1 })
-      .lean();
+let retopupEligible30 = false;
+let retopupSubscriptionId = null;
 
-    if (original30Subscription) {
-      retopupEligible30 = true;
-      retopupSubscriptionId = original30Subscription._id;
-    }
+const original30Subscription = await PackageSubscription.findOne({
+  userId: targetUserId,
+  packageAmount: 30,
+  status: "ACTIVE"
+})
+  .select("_id")
+  .sort({ createdAt: -1 })
+  .lean();
+
+if (original30Subscription) {
+  retopupEligible30 = true;
+  retopupSubscriptionId = original30Subscription._id;
+}
 
     // =========================================================
     // DASHBOARD RESPONSE

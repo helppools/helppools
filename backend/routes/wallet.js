@@ -4203,6 +4203,139 @@ if (
 
 
 
+// router.get("/:userId", authMiddleware, async (req, res) => {
+//   try {
+//     const userId = Number(req.params.userId);
+//     const loggedInUserId = Number(req.user.userId);
+
+//     // 1. SECURITY LOCK
+//     if (req.user.role !== "admin" && userId !== loggedInUserId) {
+//       return res.status(403).json({
+//         success: false,
+//         message: "Unauthorized access: You can only view your own profile."
+//       });
+//     }
+
+//     // 2. USER VALIDATION
+//     const user = await User.findOne({ userId })
+//       // .select("-password -txnPassword -__v");
+//       .select("-password -transactionPassword -txnPassword -resetToken -__v");
+
+//     if (!user) {
+//       return res.status(404).json({
+//         success: false,
+//         message: "User not found"
+//       });
+//     }
+
+//     // 3. OLD DATA: REWARD INCOME UPDATE
+//     if (!user.totalRewardIncome && user.rewardIncome > 0) {
+//       user.totalRewardIncome = user.rewardIncome;
+//       await user.save();
+//     }
+
+//     // 4. LIFETIME INCOMES
+//     const life = await getLifetimeIncomes(userId);
+
+//     // 5. EXISTING PLAN CALCULATION
+//     const planKeys = [
+//       "plan1",
+//       "plan2",
+//       "plan3",
+//       "plan4",
+//       "plan5",
+//       "plan6"
+//     ];
+
+//     let currentTotalPlanIncome = 0;
+
+//     planKeys.forEach(key => {
+//       currentTotalPlanIncome += calculatePackageEarnings(
+//         user.packages,
+//         key
+//       );
+//     });
+
+//     // 6. HELPING POOL / PACKAGE STAGE INCOME
+//     // Actual credited package-stage income takes priority.
+//     const helpingPoolIncome =
+//       Number(life.plan) ||
+//       Number(user.totalPlanIncome) ||
+//       Number(user.planIncome) ||
+//       Number(currentTotalPlanIncome) ||
+//       0;
+
+//     // 7. USER DATA
+//     const userDataToSend = user.toObject();
+
+//     // 8. FINAL RESPONSE
+//     res.json({
+//       success: true,
+
+//       user: userDataToSend,
+
+//       walletBalance: user.walletBalance || 0,
+
+//       // DASHBOARD LIFETIME TOTALS
+//       income: {
+//         totalDirectIncome:
+//           life.direct ||
+//           user.totalDirectIncome ||
+//           user.directIncome ||
+//           0,
+
+//         totalRewardIncome:
+//           life.reward ||
+//           user.totalRewardIncome ||
+//           user.rewardIncome ||
+//           0,
+
+//         totalSpinIncome:
+//           life.spin ||
+//           user.totalSpinIncome ||
+//           user.spinIncome ||
+//           0,
+
+//         totalFastTrackIncome:
+//           user.totalFastTrackIncome ||
+//           user.fastTrackIncome ||
+//           0,
+
+//         // HELPING POOL INCOME
+//         helpingPoolIncome: helpingPoolIncome,
+//         totalPlanIncome: helpingPoolIncome,
+
+//         // Existing plan field preserved
+//         planIncome: currentTotalPlanIncome || 0
+//       },
+
+//       // CURRENT WITHDRAWABLE BALANCES
+//       directIncome: user.directIncome || 0,
+//       spinIncome: user.spinIncome || 0,
+//       rewardIncome: user.rewardIncome || 0,
+//       fastTrackIncome: user.fastTrackIncome || 0,
+
+//       // TOTAL LIFETIME INCOME
+//       totalLifetimeIncome: (
+//         (Number(life.direct) || Number(user.totalDirectIncome) || Number(user.directIncome) || 0) +
+//         (Number(life.plan) || Number(user.totalPlanIncome) || Number(user.planIncome) || Number(currentTotalPlanIncome) || 0) +
+//         (Number(life.spin) || Number(user.totalSpinIncome) || Number(user.spinIncome) || 0) +
+//         (Number(life.reward) || Number(user.totalRewardIncome) || Number(user.rewardIncome) || 0) +
+//         (Number(user.totalFastTrackIncome) || Number(user.fastTrackIncome) || 0)
+//       )
+//     });
+
+//   } catch (err) {
+//     console.error("Fetch Wallet Error:", err);
+
+//     res.status(500).json({
+//       success: false,
+//       message: "Server error while fetching wallet"
+//     });
+//   }
+// });
+
+
 router.get("/:userId", authMiddleware, async (req, res) => {
   try {
     const userId = Number(req.params.userId);
@@ -4218,7 +4351,6 @@ router.get("/:userId", authMiddleware, async (req, res) => {
 
     // 2. USER VALIDATION
     const user = await User.findOne({ userId })
-      // .select("-password -txnPassword -__v");
       .select("-password -transactionPassword -txnPassword -resetToken -__v");
 
     if (!user) {
@@ -4228,16 +4360,37 @@ router.get("/:userId", authMiddleware, async (req, res) => {
       });
     }
 
-    // 3. OLD DATA: REWARD INCOME UPDATE
+    // 3. $30 RETOPUP ELIGIBILITY
+    // Only ACTIVE $30 subscription required.
+    // No Stage 5 or Stage 6 condition.
+
+    let retopupEligible30 = false;
+    let retopupSubscriptionId = null;
+
+    const original30Subscription = await PackageSubscription.findOne({
+      userId: userId,
+      packageAmount: 30,
+      status: "ACTIVE"
+    })
+      .select("_id")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    if (original30Subscription) {
+      retopupEligible30 = true;
+      retopupSubscriptionId = original30Subscription._id;
+    }
+
+    // 4. OLD DATA: REWARD INCOME UPDATE
     if (!user.totalRewardIncome && user.rewardIncome > 0) {
       user.totalRewardIncome = user.rewardIncome;
       await user.save();
     }
 
-    // 4. LIFETIME INCOMES
+    // 5. LIFETIME INCOMES
     const life = await getLifetimeIncomes(userId);
 
-    // 5. EXISTING PLAN CALCULATION
+    // 6. EXISTING PLAN CALCULATION
     const planKeys = [
       "plan1",
       "plan2",
@@ -4256,7 +4409,7 @@ router.get("/:userId", authMiddleware, async (req, res) => {
       );
     });
 
-    // 6. HELPING POOL / PACKAGE STAGE INCOME
+    // 7. HELPING POOL / PACKAGE STAGE INCOME
     // Actual credited package-stage income takes priority.
     const helpingPoolIncome =
       Number(life.plan) ||
@@ -4265,10 +4418,14 @@ router.get("/:userId", authMiddleware, async (req, res) => {
       Number(currentTotalPlanIncome) ||
       0;
 
-    // 7. USER DATA
+    // 8. USER DATA
     const userDataToSend = user.toObject();
 
-    // 8. FINAL RESPONSE
+    // Add retopup information to user response
+    userDataToSend.retopupEligible30 = retopupEligible30;
+    userDataToSend.retopupSubscriptionId = retopupSubscriptionId;
+
+    // 9. FINAL RESPONSE
     res.json({
       success: true,
 
@@ -4334,5 +4491,6 @@ router.get("/:userId", authMiddleware, async (req, res) => {
     });
   }
 });
+
 
 module.exports = router;

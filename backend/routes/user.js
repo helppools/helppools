@@ -1663,26 +1663,26 @@ if (packageAmount === 30) {
     : [];
 
   // Check Stage 5 completion
-  const stageFive = stages.find(
-    stage => Number(stage.stageNumber) === 5
-  );
+  // const stageFive = stages.find(
+  //   stage => Number(stage.stageNumber) === 5
+  // );
 
-  const stageFiveCompleted =
-    String(stageFive?.status || "").toUpperCase() === "ACHIEVED";
+  // const stageFiveCompleted =
+  //   String(stageFive?.status || "").toUpperCase() === "ACHIEVED";
 
-  // Check any stage from Stage 6 onward
-  const laterStageAllowed = stages.some(stage =>
-    Number(stage.stageNumber) >= 6 &&
-    ["RUNNING", "ACHIEVED"].includes(
-      String(stage.status || "").toUpperCase()
-    )
-  );
+  // // Check any stage from Stage 6 onward
+  // const laterStageAllowed = stages.some(stage =>
+  //   Number(stage.stageNumber) >= 6 &&
+  //   ["RUNNING", "ACHIEVED"].includes(
+  //     String(stage.status || "").toUpperCase()
+  //   )
+  // );
 
-  if (!stageFiveCompleted || !laterStageAllowed) {
-    throw new Error(
-      "$30 retopup is allowed after Stage 5 is achieved and any later stage is running or achieved."
-    );
-  }
+  // if (!stageFiveCompleted || !laterStageAllowed) {
+  //   throw new Error(
+  //     "$30 retopup is allowed after Stage 5 is achieved and any later stage is running or achieved."
+  //   );
+  // }
 }
 
   // =========================================================
@@ -1748,30 +1748,33 @@ if (packageAmount === 30) {
     // RECHECK ELIGIBILITY DURING CAP UPDATE
     // =======================================================
 
-   const eligibilityFilter = packageAmount === 30
-  ? {
-      $and: [
-        {
-          stages: {
-            $elemMatch: {
-              stageNumber: 5,
-              status: "ACHIEVED"
-            }
-          }
-        },
-        {
-          stages: {
-            $elemMatch: {
-              stageNumber: { $gte: 6 },
-              status: {
-                $in: ["RUNNING", "ACHIEVED"]
-              }
-            }
-          }
-        }
-      ]
-    }
-  : {};
+
+    const eligibilityFilter = {};
+
+  //  const eligibilityFilter = packageAmount === 30
+  // ? {
+  //     $and: [
+  //       {
+  //         stages: {
+  //           $elemMatch: {
+  //             stageNumber: 5,
+  //             status: "ACHIEVED"
+  //           }
+  //         }
+  //       },
+  //       {
+  //         stages: {
+  //           $elemMatch: {
+  //             stageNumber: { $gte: 6 },
+  //             status: {
+  //               $in: ["RUNNING", "ACHIEVED"]
+  //             }
+  //           }
+  //         }
+  //       }
+  //     ]
+  //   }
+  // : {};
 
     // =======================================================
     // UPDATE SAME SUBSCRIPTION ACCOUNTING CAP
@@ -4645,6 +4648,137 @@ router.get('/reward-stats/:userId', authMiddleware, async (req, res) => {
 const mongoose = require('mongoose');
 const sanitizeUser = require('../utils/sanitizeUser');
 
+// router.get('/:userId', authMiddleware, async (req, res) => {
+//   try {
+//     const rawUserId = req.params.userId;
+//     const loggedInUserId = Number(req.user.userId);
+
+//     // 🛡️ 1. Validation
+//     if (!rawUserId || rawUserId === "undefined") {
+//       return res.status(400).json({ success: false, message: 'User ID is missing' });
+//     }
+
+//     let query = {};
+//     let targetUserId = null;
+    
+//     // 💡 2. Smart Detection
+//     if (mongoose.Types.ObjectId.isValid(rawUserId) && rawUserId.length === 24) {
+//       query = { _id: rawUserId };
+//     } else if (!isNaN(Number(rawUserId))) {
+//       targetUserId = Number(rawUserId);
+//       query = { userId: targetUserId };
+//     } else {
+//       return res.status(400).json({ success: false, message: 'Invalid ID format' });
+//     }
+
+  
+
+//     // 3. Search Real User
+//     // let user = await User.findOne(query).select('-password -transactionPassword -resetToken -__v');
+//    let user = await User.findOne(query).select(
+//   '-password -transactionPassword -resetToken -editProfileOtp -editProfileOtpExpiry -profileEditAccessExpiry -__v'
+// );
+//     let isFake = false;
+    
+//     // 🔥 4. Search Fake User if Real not found
+//     if (!user) {
+//         const FakeUser = require('../models/FakeUser');
+//         user = await FakeUser.findOne(query).select('-__v');
+        
+//         if (!user && typeof DummyUser !== 'undefined') {
+//             user = await DummyUser.findOne(query).select('-__v');
+//         }
+
+//         if (user) {
+//             isFake = true;
+//             user = user.toObject ? user.toObject() : user;
+//             if (user.isToppedUp && (!user.packages || user.packages.length === 0)) {
+//                 user.packages = [{ amount: user.topUpAmount || 30 }];
+//             }
+//         }
+//     }
+
+//     if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+
+ 
+
+//     // 🏆 5. Sync Logic
+//     if (!isFake && user.totalRewardIncome === 0 && user.rewardIncome > 0) {
+//         user.totalRewardIncome = user.rewardIncome;
+//         await user.save();
+//     }
+
+//     // 🔥 Mongoose Document ko Plain Object me convert karna zaroori hai taaki naya data inject ho sake
+//     user = user.toObject ? user.toObject() : user;
+
+//     // =========================================================
+//     // 🔥 5.5: LEVEL-WISE ACTIVE TEAM CALCULATION YAHAN AAYEGA
+//     // =========================================================
+//     const allUsersForTeam = await User.find({}, 'userId sponsorId isToppedUp').lean();
+//     const directMap = new Map();
+    
+//     for (let u of allUsersForTeam) {
+//         if (u.sponsorId) {
+//             if (!directMap.has(u.sponsorId)) directMap.set(u.sponsorId, []);
+//             directMap.get(u.sponsorId).push(u);
+//         }
+//     }
+
+//     let currentLevelUsers = directMap.get(user.userId) || [];
+//     let levelActiveCounts = {};
+
+//     for (let depth = 1; depth <= 12; depth++) {
+//         let activeCount = 0;
+//         let nextLevelUsers = [];
+        
+//         for (let u of currentLevelUsers) {
+//             if (u.isToppedUp) activeCount++; // Sirf ID Topped Up wale count honge
+//             const children = directMap.get(u.userId) || [];
+//             nextLevelUsers.push(...children);
+//         }
+        
+//         levelActiveCounts[depth] = activeCount; // Inject mapping { 1: 5, 2: 10, ... }
+//         currentLevelUsers = nextLevelUsers;
+//     }
+
+//     // Calculate kiye gaye data ko user object me assign kar do
+//     user.levelActiveCounts = levelActiveCounts;
+//     // =========================================================
+
+//     // Dashboard UI ke liye Real aur Fake users count (Optional, but UI me set hota hai)
+//     const totalRealUsers = await User.countDocuments({ isFake: { $ne: true } }).catch(() => 0);
+
+//     // 💰 6. Response
+//     res.json({ 
+//         success: true,
+//         user: user, 
+//         totalRealUsers: totalRealUsers, // Dashboard ko ye chahiye total system users show karne ke liye
+//         income: {
+//             totalDirectIncome: user.totalDirectIncome || user.directIncome || 0,
+            
+//             // 🔥 FIX: Yahan user.totalLevelIncome add kar diya hai
+//             totalLevelIncome: user.totalLevelIncome || user.levelIncome || 0, 
+            
+//             totalRewardIncome: user.totalRewardIncome || user.rewardIncome || 0,
+            
+//             // 🔥 FIX: Total income mein bhi totalLevelIncome add kar diya
+//             totalIncome: (user.totalDirectIncome || 0) + (user.totalLevelIncome || user.levelIncome || 0) + (user.totalRewardIncome || 0)
+//         }
+//     });
+
+//   } catch (err) {
+//     console.error("Error fetching user profile:", err.message);
+//     res.status(500).json({ success: false, message: 'Server error' });
+//   }
+// });
+
+
+// ---------------------------
+// 2. UPDATE PROFILE ROUTE - 🔥 SECURED
+// ---------------------------
+
+
+
 router.get('/:userId', authMiddleware, async (req, res) => {
   try {
     const rawUserId = req.params.userId;
@@ -4652,127 +4786,201 @@ router.get('/:userId', authMiddleware, async (req, res) => {
 
     // 🛡️ 1. Validation
     if (!rawUserId || rawUserId === "undefined") {
-      return res.status(400).json({ success: false, message: 'User ID is missing' });
+      return res.status(400).json({
+        success: false,
+        message: 'User ID is missing'
+      });
     }
 
     let query = {};
     let targetUserId = null;
-    
+
     // 💡 2. Smart Detection
-    if (mongoose.Types.ObjectId.isValid(rawUserId) && rawUserId.length === 24) {
+    if (
+      mongoose.Types.ObjectId.isValid(rawUserId) &&
+      rawUserId.length === 24
+    ) {
       query = { _id: rawUserId };
     } else if (!isNaN(Number(rawUserId))) {
       targetUserId = Number(rawUserId);
       query = { userId: targetUserId };
     } else {
-      return res.status(400).json({ success: false, message: 'Invalid ID format' });
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid ID format'
+      });
     }
-
-  
 
     // 3. Search Real User
-    // let user = await User.findOne(query).select('-password -transactionPassword -resetToken -__v');
-   let user = await User.findOne(query).select(
-  '-password -transactionPassword -resetToken -editProfileOtp -editProfileOtpExpiry -profileEditAccessExpiry -__v'
-);
+    let user = await User.findOne(query).select(
+      '-password -transactionPassword -resetToken -editProfileOtp -editProfileOtpExpiry -profileEditAccessExpiry -__v'
+    );
+
     let isFake = false;
-    
+
     // 🔥 4. Search Fake User if Real not found
     if (!user) {
-        const FakeUser = require('../models/FakeUser');
-        user = await FakeUser.findOne(query).select('-__v');
-        
-        if (!user && typeof DummyUser !== 'undefined') {
-            user = await DummyUser.findOne(query).select('-__v');
-        }
+      const FakeUser = require('../models/FakeUser');
 
-        if (user) {
-            isFake = true;
-            user = user.toObject ? user.toObject() : user;
-            if (user.isToppedUp && (!user.packages || user.packages.length === 0)) {
-                user.packages = [{ amount: user.topUpAmount || 30 }];
-            }
+      user = await FakeUser.findOne(query).select('-__v');
+
+      if (!user && typeof DummyUser !== 'undefined') {
+        user = await DummyUser.findOne(query).select('-__v');
+      }
+
+      if (user) {
+        isFake = true;
+        user = user.toObject ? user.toObject() : user;
+
+        if (
+          user.isToppedUp &&
+          (!user.packages || user.packages.length === 0)
+        ) {
+          user.packages = [{ amount: user.topUpAmount || 30 }];
         }
+      }
     }
 
-    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
-
- 
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
 
     // 🏆 5. Sync Logic
-    if (!isFake && user.totalRewardIncome === 0 && user.rewardIncome > 0) {
-        user.totalRewardIncome = user.rewardIncome;
-        await user.save();
+    if (
+      !isFake &&
+      user.totalRewardIncome === 0 &&
+      user.rewardIncome > 0
+    ) {
+      user.totalRewardIncome = user.rewardIncome;
+      await user.save();
     }
 
-    // 🔥 Mongoose Document ko Plain Object me convert karna zaroori hai taaki naya data inject ho sake
+    // 🔥 Convert Mongoose Document to Plain Object
     user = user.toObject ? user.toObject() : user;
 
     // =========================================================
-    // 🔥 5.5: LEVEL-WISE ACTIVE TEAM CALCULATION YAHAN AAYEGA
+    // 🔥 $30 RETOPUP ELIGIBILITY
+    // Only ACTIVE $30 subscription required
+    // No Stage 5 / Stage 6 condition
     // =========================================================
-    const allUsersForTeam = await User.find({}, 'userId sponsorId isToppedUp').lean();
+
+    let retopupEligible30 = false;
+    let retopupSubscriptionId = null;
+
+    if (!isFake && user.userId) {
+      const original30Subscription =
+        await PackageSubscription.findOne({
+          userId: Number(user.userId),
+          packageAmount: 30,
+          status: "ACTIVE"
+        })
+          .select("_id")
+          .sort({ createdAt: -1 })
+          .lean();
+
+      if (original30Subscription) {
+        retopupEligible30 = true;
+        retopupSubscriptionId = original30Subscription._id;
+      }
+    }
+
+    // Frontend ke liye Retopup fields
+    user.retopupEligible30 = retopupEligible30;
+    user.retopupSubscriptionId = retopupSubscriptionId;
+
+    // =========================================================
+    // 🔥 5.5 LEVEL-WISE ACTIVE TEAM CALCULATION
+    // =========================================================
+
+    const allUsersForTeam = await User.find(
+      {},
+      'userId sponsorId isToppedUp'
+    ).lean();
+
     const directMap = new Map();
-    
+
     for (let u of allUsersForTeam) {
-        if (u.sponsorId) {
-            if (!directMap.has(u.sponsorId)) directMap.set(u.sponsorId, []);
-            directMap.get(u.sponsorId).push(u);
+      if (u.sponsorId) {
+        if (!directMap.has(u.sponsorId)) {
+          directMap.set(u.sponsorId, []);
         }
+
+        directMap.get(u.sponsorId).push(u);
+      }
     }
 
     let currentLevelUsers = directMap.get(user.userId) || [];
     let levelActiveCounts = {};
 
     for (let depth = 1; depth <= 12; depth++) {
-        let activeCount = 0;
-        let nextLevelUsers = [];
-        
-        for (let u of currentLevelUsers) {
-            if (u.isToppedUp) activeCount++; // Sirf ID Topped Up wale count honge
-            const children = directMap.get(u.userId) || [];
-            nextLevelUsers.push(...children);
+      let activeCount = 0;
+      let nextLevelUsers = [];
+
+      for (let u of currentLevelUsers) {
+        if (u.isToppedUp) {
+          activeCount++;
         }
-        
-        levelActiveCounts[depth] = activeCount; // Inject mapping { 1: 5, 2: 10, ... }
-        currentLevelUsers = nextLevelUsers;
+
+        const children = directMap.get(u.userId) || [];
+        nextLevelUsers.push(...children);
+      }
+
+      levelActiveCounts[depth] = activeCount;
+      currentLevelUsers = nextLevelUsers;
     }
 
-    // Calculate kiye gaye data ko user object me assign kar do
     user.levelActiveCounts = levelActiveCounts;
+
+    // =========================================================
+    // Dashboard UI: Total Real Users
     // =========================================================
 
-    // Dashboard UI ke liye Real aur Fake users count (Optional, but UI me set hota hai)
-    const totalRealUsers = await User.countDocuments({ isFake: { $ne: true } }).catch(() => 0);
+    const totalRealUsers = await User.countDocuments({
+      isFake: { $ne: true }
+    }).catch(() => 0);
 
-    // 💰 6. Response
-    res.json({ 
-        success: true,
-        user: user, 
-        totalRealUsers: totalRealUsers, // Dashboard ko ye chahiye total system users show karne ke liye
-        income: {
-            totalDirectIncome: user.totalDirectIncome || user.directIncome || 0,
-            
-            // 🔥 FIX: Yahan user.totalLevelIncome add kar diya hai
-            totalLevelIncome: user.totalLevelIncome || user.levelIncome || 0, 
-            
-            totalRewardIncome: user.totalRewardIncome || user.rewardIncome || 0,
-            
-            // 🔥 FIX: Total income mein bhi totalLevelIncome add kar diya
-            totalIncome: (user.totalDirectIncome || 0) + (user.totalLevelIncome || user.levelIncome || 0) + (user.totalRewardIncome || 0)
-        }
+    // =========================================================
+    // 💰 6. FINAL RESPONSE
+    // =========================================================
+
+    res.json({
+      success: true,
+      user: user,
+
+      totalRealUsers: totalRealUsers,
+
+      income: {
+        totalDirectIncome:
+          user.totalDirectIncome || user.directIncome || 0,
+
+        totalLevelIncome:
+          user.totalLevelIncome || user.levelIncome || 0,
+
+        totalRewardIncome:
+          user.totalRewardIncome || user.rewardIncome || 0,
+
+        totalIncome:
+          (user.totalDirectIncome || 0) +
+          (user.totalLevelIncome || user.levelIncome || 0) +
+          (user.totalRewardIncome || 0)
+      }
     });
 
   } catch (err) {
-    console.error("Error fetching user profile:", err.message);
-    res.status(500).json({ success: false, message: 'Server error' });
+    console.error("Error fetching user profile:", err);
+
+    res.status(500).json({
+      success: false,
+      message: 'Server error'
+    });
   }
 });
 
 
-// ---------------------------
-// 2. UPDATE PROFILE ROUTE - 🔥 SECURED
-// ---------------------------
+
 router.put('/:userId', authMiddleware, async (req, res) => {
   try {
     const targetUserId = Number(req.params.userId);
