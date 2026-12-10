@@ -1591,12 +1591,19 @@ async function processStageFiveRetopup({
       );
     }
 
+    // subscription = await PackageSubscription.findOne({
+    //   _id: subscriptionId,
+    //   userId: targetId,
+    //   packageAmount: 30,
+    //   status: "ACTIVE"
+    // });
+
     subscription = await PackageSubscription.findOne({
-      _id: subscriptionId,
-      userId: targetId,
-      packageAmount: 30,
-      status: "ACTIVE"
-    });
+  _id: subscriptionId,
+  userId: targetId,
+  packageAmount: 30,
+  status: { $in: ["ACTIVE", "COMPLETED"] }
+});
 
     if (!subscription) {
       throw new Error(
@@ -1784,21 +1791,43 @@ if (packageAmount === 30) {
     // No timer reset
     // =======================================================
 
-    const updateResult = await PackageSubscription.updateOne(
-      {
-        _id: subscription._id,
-        userId: targetId,
-        packageAmount: packageAmount === 30 ? 30 : originalAmount,
-        status: "ACTIVE",
-        ...eligibilityFilter
-      },
-      {
-        $inc: {
-          accountingCapAmount: packageAmount * 2
-        }
-      }
-    );
+    // const updateResult = await PackageSubscription.updateOne(
+    //   {
+    //     _id: subscription._id,
+    //     userId: targetId,
+    //     packageAmount: packageAmount === 30 ? 30 : originalAmount,
+    //     status: "ACTIVE",
+    //     ...eligibilityFilter
+    //   },
+    //   {
+    //     $inc: {
+    //       accountingCapAmount: packageAmount * 2
+    //     }
+    //   }
+    // );
 
+    const updateResult = await PackageSubscription.updateOne(
+  {
+    _id: subscription._id,
+    userId: targetId,
+    packageAmount: packageAmount === 30 ? 30 : originalAmount,
+    status: {
+      $in: ["ACTIVE", "COMPLETED"]
+    },
+    ...eligibilityFilter
+  },
+  {
+    $inc: {
+      accountingCapAmount: packageAmount * 2
+    }
+  }
+);
+
+if (updateResult.modifiedCount !== 1) {
+  throw new Error(
+    "Retopup eligibility changed or subscription allowance update failed."
+  );
+}
     if (updateResult.modifiedCount !== 1) {
       throw new Error(
         "Retopup eligibility changed or subscription allowance update failed."
@@ -4779,12 +4808,214 @@ const sanitizeUser = require('../utils/sanitizeUser');
 
 
 
+// router.get('/:userId', authMiddleware, async (req, res) => {
+//   try {
+//     const rawUserId = req.params.userId;
+//     const loggedInUserId = Number(req.user.userId);
+
+//     // 🛡️ 1. Validation
+//     if (!rawUserId || rawUserId === "undefined") {
+//       return res.status(400).json({
+//         success: false,
+//         message: 'User ID is missing'
+//       });
+//     }
+
+//     let query = {};
+//     let targetUserId = null;
+
+//     // 💡 2. Smart Detection
+//     if (
+//       mongoose.Types.ObjectId.isValid(rawUserId) &&
+//       rawUserId.length === 24
+//     ) {
+//       query = { _id: rawUserId };
+//     } else if (!isNaN(Number(rawUserId))) {
+//       targetUserId = Number(rawUserId);
+//       query = { userId: targetUserId };
+//     } else {
+//       return res.status(400).json({
+//         success: false,
+//         message: 'Invalid ID format'
+//       });
+//     }
+
+//     // 3. Search Real User
+//     let user = await User.findOne(query).select(
+//       '-password -transactionPassword -resetToken -editProfileOtp -editProfileOtpExpiry -profileEditAccessExpiry -__v'
+//     );
+
+//     let isFake = false;
+
+//     // 🔥 4. Search Fake User if Real not found
+//     if (!user) {
+//       const FakeUser = require('../models/FakeUser');
+
+//       user = await FakeUser.findOne(query).select('-__v');
+
+//       if (!user && typeof DummyUser !== 'undefined') {
+//         user = await DummyUser.findOne(query).select('-__v');
+//       }
+
+//       if (user) {
+//         isFake = true;
+//         user = user.toObject ? user.toObject() : user;
+
+//         if (
+//           user.isToppedUp &&
+//           (!user.packages || user.packages.length === 0)
+//         ) {
+//           user.packages = [{ amount: user.topUpAmount || 30 }];
+//         }
+//       }
+//     }
+
+//     if (!user) {
+//       return res.status(404).json({
+//         success: false,
+//         message: 'User not found'
+//       });
+//     }
+
+//     // 🏆 5. Sync Logic
+//     if (
+//       !isFake &&
+//       user.totalRewardIncome === 0 &&
+//       user.rewardIncome > 0
+//     ) {
+//       user.totalRewardIncome = user.rewardIncome;
+//       await user.save();
+//     }
+
+//     // 🔥 Convert Mongoose Document to Plain Object
+//     user = user.toObject ? user.toObject() : user;
+
+//     // =========================================================
+//     // 🔥 $30 RETOPUP ELIGIBILITY
+//     // Only ACTIVE $30 subscription required
+//     // No Stage 5 / Stage 6 condition
+//     // =========================================================
+
+//     let retopupEligible30 = false;
+//     let retopupSubscriptionId = null;
+
+//     if (!isFake && user.userId) {
+//       const original30Subscription =
+//         await PackageSubscription.findOne({
+//           userId: Number(user.userId),
+//           packageAmount: 30,
+//           status: "ACTIVE"
+//         })
+//           .select("_id")
+//           .sort({ createdAt: -1 })
+//           .lean();
+
+//       if (original30Subscription) {
+//         retopupEligible30 = true;
+//         retopupSubscriptionId = original30Subscription._id;
+//       }
+//     }
+
+//     // Frontend ke liye Retopup fields
+//     user.retopupEligible30 = retopupEligible30;
+//     user.retopupSubscriptionId = retopupSubscriptionId;
+
+//     // =========================================================
+//     // 🔥 5.5 LEVEL-WISE ACTIVE TEAM CALCULATION
+//     // =========================================================
+
+//     const allUsersForTeam = await User.find(
+//       {},
+//       'userId sponsorId isToppedUp'
+//     ).lean();
+
+//     const directMap = new Map();
+
+//     for (let u of allUsersForTeam) {
+//       if (u.sponsorId) {
+//         if (!directMap.has(u.sponsorId)) {
+//           directMap.set(u.sponsorId, []);
+//         }
+
+//         directMap.get(u.sponsorId).push(u);
+//       }
+//     }
+
+//     let currentLevelUsers = directMap.get(user.userId) || [];
+//     let levelActiveCounts = {};
+
+//     for (let depth = 1; depth <= 12; depth++) {
+//       let activeCount = 0;
+//       let nextLevelUsers = [];
+
+//       for (let u of currentLevelUsers) {
+//         if (u.isToppedUp) {
+//           activeCount++;
+//         }
+
+//         const children = directMap.get(u.userId) || [];
+//         nextLevelUsers.push(...children);
+//       }
+
+//       levelActiveCounts[depth] = activeCount;
+//       currentLevelUsers = nextLevelUsers;
+//     }
+
+//     user.levelActiveCounts = levelActiveCounts;
+
+//     // =========================================================
+//     // Dashboard UI: Total Real Users
+//     // =========================================================
+
+//     const totalRealUsers = await User.countDocuments({
+//       isFake: { $ne: true }
+//     }).catch(() => 0);
+
+//     // =========================================================
+//     // 💰 6. FINAL RESPONSE
+//     // =========================================================
+
+//     res.json({
+//       success: true,
+//       user: user,
+
+//       totalRealUsers: totalRealUsers,
+
+//       income: {
+//         totalDirectIncome:
+//           user.totalDirectIncome || user.directIncome || 0,
+
+//         totalLevelIncome:
+//           user.totalLevelIncome || user.levelIncome || 0,
+
+//         totalRewardIncome:
+//           user.totalRewardIncome || user.rewardIncome || 0,
+
+//         totalIncome:
+//           (user.totalDirectIncome || 0) +
+//           (user.totalLevelIncome || user.levelIncome || 0) +
+//           (user.totalRewardIncome || 0)
+//       }
+//     });
+
+//   } catch (err) {
+//     console.error("Error fetching user profile:", err);
+
+//     res.status(500).json({
+//       success: false,
+//       message: 'Server error'
+//     });
+//   }
+// });
+
+
+
 router.get('/:userId', authMiddleware, async (req, res) => {
   try {
     const rawUserId = req.params.userId;
     const loggedInUserId = Number(req.user.userId);
 
-    // 🛡️ 1. Validation
+    // 1. Validation
     if (!rawUserId || rawUserId === "undefined") {
       return res.status(400).json({
         success: false,
@@ -4795,7 +5026,7 @@ router.get('/:userId', authMiddleware, async (req, res) => {
     let query = {};
     let targetUserId = null;
 
-    // 💡 2. Smart Detection
+    // 2. Smart ID Detection
     if (
       mongoose.Types.ObjectId.isValid(rawUserId) &&
       rawUserId.length === 24
@@ -4818,7 +5049,7 @@ router.get('/:userId', authMiddleware, async (req, res) => {
 
     let isFake = false;
 
-    // 🔥 4. Search Fake User if Real not found
+    // 4. Search Fake User if Real User not found
     if (!user) {
       const FakeUser = require('../models/FakeUser');
 
@@ -4848,7 +5079,7 @@ router.get('/:userId', authMiddleware, async (req, res) => {
       });
     }
 
-    // 🏆 5. Sync Logic
+    // 5. Sync Reward Income
     if (
       !isFake &&
       user.totalRewardIncome === 0 &&
@@ -4858,41 +5089,49 @@ router.get('/:userId', authMiddleware, async (req, res) => {
       await user.save();
     }
 
-    // 🔥 Convert Mongoose Document to Plain Object
+    // Convert Mongoose Document to Plain Object
     user = user.toObject ? user.toObject() : user;
 
     // =========================================================
-    // 🔥 $30 RETOPUP ELIGIBILITY
-    // Only ACTIVE $30 subscription required
-    // No Stage 5 / Stage 6 condition
+    // $30 RETOPUP ELIGIBILITY
+    // ACTIVE + COMPLETED BOTH ALLOWED
+    // No Stage 5 / Stage 6 restriction
     // =========================================================
 
     let retopupEligible30 = false;
     let retopupSubscriptionId = null;
+    let retopupSubscriptionStatus = null;
+    let retopupCycleNumber = null;
 
     if (!isFake && user.userId) {
       const original30Subscription =
         await PackageSubscription.findOne({
           userId: Number(user.userId),
           packageAmount: 30,
-          status: "ACTIVE"
+          status: {
+            $in: ["ACTIVE", "COMPLETED"]
+          }
         })
-          .select("_id")
+          .select("_id status cycleNumber")
           .sort({ createdAt: -1 })
           .lean();
 
       if (original30Subscription) {
         retopupEligible30 = true;
         retopupSubscriptionId = original30Subscription._id;
+        retopupSubscriptionStatus = original30Subscription.status;
+        retopupCycleNumber = original30Subscription.cycleNumber || 1;
       }
     }
 
-    // Frontend ke liye Retopup fields
+    // Frontend Retopup Fields
     user.retopupEligible30 = retopupEligible30;
     user.retopupSubscriptionId = retopupSubscriptionId;
+    user.retopupSubscriptionStatus = retopupSubscriptionStatus;
+    user.retopupCycleNumber = retopupCycleNumber;
 
     // =========================================================
-    // 🔥 5.5 LEVEL-WISE ACTIVE TEAM CALCULATION
+    // 5.5 LEVEL-WISE ACTIVE TEAM CALCULATION
     // =========================================================
 
     const allUsersForTeam = await User.find(
@@ -4943,10 +5182,10 @@ router.get('/:userId', authMiddleware, async (req, res) => {
     }).catch(() => 0);
 
     // =========================================================
-    // 💰 6. FINAL RESPONSE
+    // 6. FINAL RESPONSE
     // =========================================================
 
-    res.json({
+    return res.json({
       success: true,
       user: user,
 
@@ -4972,7 +5211,7 @@ router.get('/:userId', authMiddleware, async (req, res) => {
   } catch (err) {
     console.error("Error fetching user profile:", err);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: 'Server error'
     });
