@@ -2286,6 +2286,7 @@ import DailyROIPlan from "../../components/dashboard/DailyROI";
 import SpinnerOverlay from "../../components/common/SpinnerOverlay";
 import SuccessModal from "../../components/modals/SuccessModal";
 import TelegramPopup from "../../components/TelegramPopup";
+import TelegramButton from "../../components/TelegramButton";
 
 const Dashboard = ({ setModalState }) => {
   const { user, token, setUser, logout } = useAuth();
@@ -3283,6 +3284,10 @@ const interval = setInterval(() => {
           </div>
         </section>
 
+        <section className="hp-section">
+  <TelegramButton />
+</section>
+
         {/* ROYALTY OFFER */}
 {/* ROYALTY OFFER */}
 <section className="hp-section">
@@ -3308,6 +3313,8 @@ const interval = setInterval(() => {
 
             <span className="hp-section-sub">Invite your community</span>
           </div>
+          {/* TELEGRAM CHANNEL BUTTON */}
+
 
           <div className="hp-card hp-referral">
             <ReferralLink link={referralLink} />
