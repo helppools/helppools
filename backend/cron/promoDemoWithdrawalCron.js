@@ -81,15 +81,15 @@ function generateRandomId() {
   return Math.floor(1000000 + Math.random() * 9000000);
 }
 
-//  function getRandomInterval() {
-//   // Random interval between 10 and 15 minutes
-//   return (10 + Math.floor(Math.random() * 6)) * 60 * 1000;
-// }
-
-function getRandomInterval() {
-  // Fixed interval: 1 minute
-  return 1 * 60 * 1000;
+ function getRandomInterval() {
+  // Random interval between 10 and 15 minutes
+  return (10 + Math.floor(Math.random() * 6)) * 60 * 1000;
 }
+
+// function getRandomInterval() {
+//   // Fixed interval: 1 minute
+//   return 1 * 60 * 1000;
+// }
 
 async function processPromoDemoWithdrawal() {
   if (isRunning) {
