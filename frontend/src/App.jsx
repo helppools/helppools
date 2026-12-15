@@ -49,6 +49,8 @@ import TransactionDetails from './pages/user/TransactionDetails.jsx';
 import DownlineBusiness from './pages/user/DownlineBusiness.jsx';
 import CreditToWallet from './pages/user/CreditToWallet.jsx';
 import Notifications from "./pages/user/Notifications.jsx";
+ 
+import AllWithdrawals from './pages/user/AllWithdrawals.jsx';
 import UserLayout from "./components/layout/UserLayout.jsx";
  
  import GlobalTeam from './pages/user/GlobalTeam';
@@ -266,6 +268,16 @@ function AppContent() {
     element={<RequireUserAuth><UserLayout><FAQPage /></UserLayout></RequireUserAuth>} 
   />
  <Route path="/withdrawals" element={<RequireUserAuth><UserLayout><UserWithdrawalHistory /></UserLayout></RequireUserAuth>} />
+            <Route
+  path="/all-withdrawals"
+  element={
+    <RequireUserAuth>
+      <UserLayout>
+        <AllWithdrawals />
+      </UserLayout>
+    </RequireUserAuth>
+  }
+/>
             <Route path="/notifications" element={<RequireUserAuth><UserLayout><Notifications/></UserLayout></RequireUserAuth>} />
             <Route path="/wallet-history" element={<RequireUserAuth><UserLayout><WalletHistory /></UserLayout></RequireUserAuth>} />
             <Route path="/direct-team" element={<RequireUserAuth><UserLayout><DirectTeamPage /></UserLayout></RequireUserAuth>} />

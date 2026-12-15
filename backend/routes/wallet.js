@@ -3240,6 +3240,224 @@ if (String(user.role).toLowerCase() === "leader") {
 // ---------------------------
  
 
+
+// ==========================================
+// PROMO DEMO WITHDRAWAL HISTORY
+// ==========================================
+
+
+
+// router.get("/promo-demo-withdrawals", authMiddleware, async (req, res) => {
+//   try {
+//     // Verify logged-in user
+//     const currentUser = await User.findOne({
+//       userId: Number(req.user.userId)
+//     }).select("userId");
+
+//     if (!currentUser) {
+//       return res.status(404).json({
+//         success: false,
+//         message: "User not found"
+//       });
+//     }
+
+//     const DummyTransaction = require("../models/DummyTransaction");
+
+//     // 1. REAL WITHDRAWAL REQUESTS
+//     const realWithdrawals = await Withdrawal.find({
+//       source: "income_withdrawal"
+//     })
+//       .select("userId grossAmount netAmount status date createdAt source")
+//       .sort({ date: -1 })
+//       .limit(500)
+//       .lean();
+
+//     // 2. PROMO GENERATED RECORDS
+//     const promoWithdrawals = await DummyTransaction.find({
+//       type: "Withdrawal",
+//       description: /simulated/i
+//     })
+//       .sort({ createdAt: -1 })
+//       .limit(500)
+//       .lean();
+
+//     // Collect user IDs for actual member names
+//     const userIds = [
+//       ...new Set(realWithdrawals.map(item => Number(item.userId)))
+//     ];
+
+//     const users = await User.find({
+//       userId: { $in: userIds }
+//     }).select("userId name username").lean();
+
+//     const userMap = new Map(
+//       users.map(user => [
+//         Number(user.userId),
+//         user.name || user.username || "Member"
+//       ])
+//     );
+
+//     // Format real withdrawals
+//     const formattedReal = realWithdrawals.map(item => ({
+//       _id: `real-${item._id}`,
+//       userId: item.userId,
+//       displayName: userMap.get(Number(item.userId)) || "Member",
+//       amount: Number(item.grossAmount || item.netAmount || 0),
+//       createdAt: item.date || item.createdAt,
+//       status: item.status || "pending",
+//       recordType: "Real Withdrawal"
+//     }));
+
+//     // Format promo records
+//     const formattedPromo = promoWithdrawals.map(item => ({
+//       _id: `promo-${item._id}`,
+//       userId: item.userId,
+//       displayName: item.displayName || "Member",
+//       amount: Number(item.amount || 0),
+//       createdAt: item.createdAt || item.date,
+//       status: "sample",
+//       recordType: "Sample Activity"
+//     }));
+
+//     // Combine both lists
+//     const data = [
+//       ...formattedReal,
+//       ...formattedPromo
+//     ].sort(
+//       (a, b) =>
+//         new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+//     ).slice(0, 500);
+
+//     return res.json({
+//       success: true,
+//       data
+//     });
+
+//   } catch (error) {
+//     console.error("All Withdrawals API Error:", error);
+
+//     return res.status(500).json({
+//       success: false,
+//       message: "Unable to fetch withdrawal records"
+//     });
+//   }
+// });
+
+router.get("/promo-demo-withdrawals", authMiddleware, async (req, res) => {
+  try {
+    // Verify logged-in user
+    const currentUser = await User.findOne({
+      userId: Number(req.user.userId)
+    }).select("userId");
+
+    if (!currentUser) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found"
+      });
+    }
+
+    const DummyTransaction = require("../models/DummyTransaction");
+
+    // 15 December 2026, 4:00 PM IST
+    const cutoffDate = new Date("2026-12-15T16:00:00+05:30");
+
+    // 1. REAL WITHDRAWAL REQUESTS (cutoff ke baad)
+    const realWithdrawals = await Withdrawal.find({
+      source: "income_withdrawal",
+      $or: [
+        { date: { $gte: cutoffDate } },
+        { createdAt: { $gte: cutoffDate } }
+      ]
+    })
+      .select("userId grossAmount netAmount status date createdAt source")
+      .sort({ createdAt: -1 })
+      .limit(500)
+      .lean();
+
+    // 2. PROMO DEMO RECORDS (cutoff ke baad)
+    const promoWithdrawals = await DummyTransaction.find({
+      type: "Withdrawal",
+      description: /simulated/i,
+      createdAt: { $gte: cutoffDate }
+    })
+      .sort({ createdAt: -1 })
+      .limit(500)
+      .lean();
+
+    // Collect real member IDs
+    const userIds = [
+      ...new Set(realWithdrawals.map(item => Number(item.userId)))
+    ];
+
+    const users = await User.find({
+      userId: { $in: userIds }
+    })
+      .select("userId name username")
+      .lean();
+
+    const userMap = new Map(
+      users.map(user => [
+        Number(user.userId),
+        user.name || user.username || "Member"
+      ])
+    );
+
+    // 3. Format REAL withdrawals
+    const formattedReal = realWithdrawals.map(item => ({
+      _id: `real-${item._id}`,
+      userId: item.userId,
+      displayName:
+        userMap.get(Number(item.userId)) || "Member",
+      amount: Number(item.grossAmount || item.netAmount || 0),
+      createdAt: item.date || item.createdAt,
+      status: item.status || "pending",
+      recordType: "Real Withdrawal"
+    }));
+
+    // 4. Format PROMO demo withdrawals
+    const formattedPromo = promoWithdrawals.map(item => ({
+      _id: `promo-${item._id}`,
+
+      // Show generated random ID, not actual promo account ID
+      userId: item.generatedId || item.userId,
+
+      displayName: item.displayName || "Member",
+      amount: Number(item.amount || 0),
+      createdAt: item.createdAt || item.date,
+      status: "sample",
+      recordType: "Sample Activity",
+      isDemo: true
+    }));
+
+    // 5. Combine and sort
+    const data = [
+      ...formattedReal,
+      ...formattedPromo
+    ]
+      .sort(
+        (a, b) =>
+          new Date(b.createdAt || 0) -
+          new Date(a.createdAt || 0)
+      )
+      .slice(0, 500);
+
+    return res.json({
+      success: true,
+      data
+    });
+
+  } catch (error) {
+    console.error("All Withdrawals API Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to fetch withdrawal records"
+    });
+  }
+});
+
+
 router.post("/promo-withdraw", authMiddleware, async (req, res) => {
   try {
     const {

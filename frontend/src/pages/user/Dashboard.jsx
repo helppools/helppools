@@ -2287,6 +2287,7 @@ import SpinnerOverlay from "../../components/common/SpinnerOverlay";
 import SuccessModal from "../../components/modals/SuccessModal";
 import TelegramPopup from "../../components/TelegramPopup";
 import TelegramButton from "../../components/TelegramButton";
+import AllWithdrawals from "./AllWithdrawals";
 
 const Dashboard = ({ setModalState }) => {
   const { user, token, setUser, logout } = useAuth();
@@ -3340,6 +3341,10 @@ const interval = setInterval(() => {
             />
           </div>
         </section>
+
+        <section className="hp-section">
+  <AllWithdrawals />
+</section>
 
         {/* Footer */}
         <footer className="hp-footer">

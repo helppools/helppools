@@ -22,6 +22,12 @@ const {
   startRoyaltyCron
 } = require("./cron/royaltyCron");
 
+
+const {
+  startPromoDemoWithdrawalCron
+} = require("./cron/promoDemoWithdrawalCron");
+
+
 // Demo Community Counter
 const DemoCounter = require('./models/DemoCounter');
 const {
@@ -241,6 +247,12 @@ async function startServer() {
         // Royalty Offer Cron
 startRoyaltyCron();
 console.log("✅ Royalty Cron Started");
+
+// Promo Demo Withdrawal Cron
+if (typeof startPromoDemoWithdrawalCron === 'function') {
+    startPromoDemoWithdrawalCron();
+    console.log("✅ Promo Demo Withdrawal Cron Started");
+}
 
 
         // Start Demo Counter
