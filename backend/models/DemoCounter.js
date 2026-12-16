@@ -73,7 +73,7 @@ const demoCounterSchema = new mongoose.Schema(
 
     intervalMinutes: {
       type: Number,
-      default: 20,
+      default: 8,
       min: 1
     },
 
