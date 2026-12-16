@@ -183,7 +183,7 @@ async function startDemoCounter() {
                 $set: {
                     enabled: true,
                     incrementBy: 1,
-                    intervalMinutes: 8
+                    intervalMinutes: 5
                 },
                 $setOnInsert: {
                     demoUsers: 0,
