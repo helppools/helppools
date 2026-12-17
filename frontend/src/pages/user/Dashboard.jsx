@@ -2287,6 +2287,7 @@ import SpinnerOverlay from "../../components/common/SpinnerOverlay";
 import SuccessModal from "../../components/modals/SuccessModal";
 import TelegramPopup from "../../components/TelegramPopup";
 import TelegramButton from "../../components/TelegramButton";
+import YearEndingOfferPopup from "../../components/YearEndingOfferPopup";
 import AllWithdrawals from "./AllWithdrawals";
 
 const Dashboard = ({ setModalState }) => {
@@ -2294,6 +2295,7 @@ const Dashboard = ({ setModalState }) => {
 
   const [walletRefreshKey, setWalletRefreshKey] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [showYearEndingOffer, setShowYearEndingOffer] = useState(false);
 
   const [totalRealUsers, setTotalRealUsers] = useState(0);
   const [globalFakeCount, setGlobalFakeCount] = useState(0);
@@ -2467,6 +2469,21 @@ const interval = setInterval(() => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.userId, token]);
 
+
+  // YEAR ENDING OFFER POPUP
+
+// YEAR ENDING OFFER POPUP - SHOW EVERY TIME DASHBOARD OPENS
+useEffect(() => {
+  if (user?.userId) {
+    setShowYearEndingOffer(true);
+  }
+}, [user?.userId]);
+
+const closeYearEndingOffer = () => {
+  setShowYearEndingOffer(false);
+};
+
+
   // Existing top-up success logic
   const handleTopUpSuccess = async (amount = 0, userId = "") => {
     await fetchUserData();
@@ -2503,6 +2520,12 @@ const interval = setInterval(() => {
 
   return (
     <div className="hp-dashboard">
+      {showYearEndingOffer && (
+  <YearEndingOfferPopup
+    onClose={closeYearEndingOffer}
+  />
+)}
+
       <style>{`
         .hp-dashboard {
           --green: #087d4d;
