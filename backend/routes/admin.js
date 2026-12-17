@@ -3203,9 +3203,362 @@ router.get('/topup-users', verifyAdmin, async (req, res) => {
 
 
 
-
+const YearEndingFastTrack = require("../models/YearEndingFastTrack");
 
  
+
+
+// ============================================
+// YEAR ENDING FAST TRACK - ADMIN REPORT
+// ============================================
+
+const YEAR_ENDING_FAST_TRACK_START =
+  new Date("2026-12-17T00:00:00+05:30");
+
+const YEAR_ENDING_FAST_TRACK_END =
+  new Date("2027-01-06T00:00:00+05:30");
+
+function getYearEndingFastTrackAmount(directCount) {
+  if (directCount >= 100) return 100;
+  if (directCount >= 50) return 50;
+  if (directCount >= 10) return 10;
+  if (directCount >= 5) return 5;
+  if (directCount >= 2) return 2;
+  if (directCount >= 1) return 1;
+  return 0;
+}
+
+// ADMIN PROGRESS REPORT
+router.get(
+  "/year-ending-fast-track/progress",
+  verifyAdmin,
+  async (req, res) => {
+    try {
+      const now = new Date();
+      const search = String(req.query.search || "")
+        .trim()
+        .toLowerCase();
+
+      // 1. Count qualifying direct users.
+      const directStats = await User.aggregate([
+        {
+          $match: {
+            sponsorId: { $ne: null },
+            firstTopUpAt: {
+              $gte: YEAR_ENDING_FAST_TRACK_START,
+              $lt: YEAR_ENDING_FAST_TRACK_END,
+              $lte: now
+            }
+          }
+        },
+        {
+          $group: {
+            _id: "$sponsorId",
+            directCount: { $sum: 1 }
+          }
+        }
+      ]);
+
+      const directCountMap = new Map(
+        directStats.map(item => [
+          Number(item._id),
+          Number(item.directCount || 0)
+        ])
+      );
+
+      // 2. Get actual daily payments made by cron.
+      const paymentHistory = await YearEndingFastTrack.find({
+        dayKey: {
+          $gte: "2026-12-17",
+          $lte: "2027-01-05"
+        },
+        status: "paid"
+      })
+        .sort({ dayKey: -1, paidAt: -1 })
+        .lean();
+
+      const paymentMap = new Map();
+
+      for (const payment of paymentHistory) {
+        const sponsorId = Number(payment.sponsorId);
+
+        if (!paymentMap.has(sponsorId)) {
+          paymentMap.set(sponsorId, []);
+        }
+
+        paymentMap.get(sponsorId).push(payment);
+      }
+
+      // 3. Fetch transaction details for actual wallet credits.
+      const transactionIds = paymentHistory
+        .map(payment => payment.transactionId)
+        .filter(Boolean);
+
+      const transactions = transactionIds.length
+        ? await Transaction.find({
+            _id: { $in: transactionIds }
+          })
+            .select("_id amount netAmount walletBalance status date")
+            .lean()
+        : [];
+
+      const transactionMap = new Map(
+        transactions.map(tx => [
+          String(tx._id),
+          tx
+        ])
+      );
+
+      // Convert Decimal128 safely.
+      const toNumber = value => {
+        if (value === undefined || value === null) return 0;
+        return Number(value.toString()) || 0;
+      };
+
+      // 4. Include users with qualifying directs or actual payments.
+      const sponsorIds = [
+        ...new Set([
+          ...directCountMap.keys(),
+          ...paymentMap.keys()
+        ])
+      ];
+
+      if (sponsorIds.length === 0) {
+        return res.json({
+          success: true,
+          offer: {
+            startDate: YEAR_ENDING_FAST_TRACK_START,
+            endDate: YEAR_ENDING_FAST_TRACK_END,
+            durationDays: 20
+          },
+          summary: {
+            participants: 0,
+            totalQualifyingDirects: 0,
+            totalPaid: 0
+          },
+          data: []
+        });
+      }
+
+      const users = await User.find({
+        userId: { $in: sponsorIds },
+        role: { $ne: "leader" }
+      })
+        .select(
+          "userId name role walletBalance fastTrackIncome totalFastTrackIncome"
+        )
+        .lean();
+
+      // 5. Prepare complete data before applying search.
+      const allData = users.map(user => {
+        const userId = Number(user.userId);
+        const directCount = directCountMap.get(userId) || 0;
+        const dailyAmount =
+          getYearEndingFastTrackAmount(directCount);
+
+        const payments = paymentMap.get(userId) || [];
+
+        const formattedPayments = payments.map(payment => {
+          const tx = payment.transactionId
+            ? transactionMap.get(String(payment.transactionId))
+            : null;
+
+          return {
+            dayKey: payment.dayKey,
+            directCount: Number(payment.directCount || 0),
+
+            // This is the amount recorded by the cron payment.
+            amount: Number(payment.dailyAmount || 0),
+
+            // Transaction details confirm the actual wallet credit.
+            transactionAmount: tx
+              ? toNumber(tx.netAmount ?? tx.amount)
+              : Number(payment.dailyAmount || 0),
+
+            walletBalanceAfter: tx
+              ? toNumber(tx.walletBalance)
+              : null,
+
+            transactionStatus: tx?.status || "not_found",
+            transactionId: payment.transactionId || null,
+
+            paidAt: payment.paidAt,
+            status: payment.status
+          };
+        });
+
+        const totalPaid = formattedPayments.reduce(
+          (sum, payment) => sum + payment.amount,
+          0
+        );
+
+        return {
+          userId,
+          name: user.name || "-",
+          role: user.role || "user",
+
+          directCount,
+          dailyAmount,
+
+          daysPaid: formattedPayments.length,
+          remainingDays: Math.max(
+            0,
+            20 - formattedPayments.length
+          ),
+
+          // Total credited through this offer.
+          totalPaid,
+
+          // User's current wallet balance, not offer-only income.
+          walletBalance: Number(user.walletBalance || 0),
+
+          // Existing income summary fields, if maintained by the app.
+          fastTrackIncome: Number(user.fastTrackIncome || 0),
+          totalFastTrackIncome: Number(
+            user.totalFastTrackIncome || 0
+          ),
+
+          payments: formattedPayments
+        };
+      });
+
+      // Summary is calculated before search, so searching
+      // does not change the dashboard totals.
+      const summary = {
+        participants: allData.length,
+
+        totalQualifyingDirects: allData.reduce(
+          (sum, user) => sum + user.directCount,
+          0
+        ),
+
+        totalPaid: allData.reduce(
+          (sum, user) => sum + user.totalPaid,
+          0
+        )
+      };
+
+      // 6. Apply search only to displayed rows.
+      const data = allData
+        .filter(user => {
+          if (!search) return true;
+
+          return (
+            String(user.userId).includes(search) ||
+            String(user.name).toLowerCase().includes(search)
+          );
+        })
+        .sort((a, b) => b.directCount - a.directCount);
+
+      return res.json({
+        success: true,
+        offer: {
+          startDate: YEAR_ENDING_FAST_TRACK_START,
+          endDate: YEAR_ENDING_FAST_TRACK_END,
+          durationDays: 20
+        },
+        summary,
+        data
+      });
+
+    } catch (error) {
+      console.error(
+        "Year Ending Fast Track Admin Progress Error:",
+        error
+      );
+
+      return res.status(500).json({
+        success: false,
+        message: "Unable to load Year Ending Fast Track report."
+      });
+    }
+  }
+);
+
+
+// ADMIN PAYMENT HISTORY
+router.get(
+  "/year-ending-fast-track/payments",
+  verifyAdmin,
+  async (req, res) => {
+    try {
+      const payments = await YearEndingFastTrack.find({
+        dayKey: {
+          $gte: "2026-12-17",
+          $lte: "2027-01-05"
+        }
+      })
+        .sort({ paidAt: -1 })
+        .lean();
+
+      const userIds = [
+        ...new Set(payments.map(p => Number(p.sponsorId)))
+      ];
+
+      const users = await User.find({
+        userId: { $in: userIds }
+      })
+        .select("userId name role walletBalance")
+        .lean();
+
+      const userMap = new Map(
+        users.map(user => [Number(user.userId), user])
+      );
+
+      const transactionIds = payments
+        .map(p => p.transactionId)
+        .filter(Boolean);
+
+      const transactions = transactionIds.length
+        ? await Transaction.find({
+            _id: { $in: transactionIds }
+          })
+            .select("_id amount netAmount walletBalance status date")
+            .lean()
+        : [];
+
+      const transactionMap = new Map(
+        transactions.map(tx => [String(tx._id), tx])
+      );
+
+      const toNumber = value => {
+        if (value === undefined || value === null) return 0;
+        return Number(value.toString()) || 0;
+      };
+
+      return res.json({
+        success: true,
+        data: payments.map(payment => {
+          const user = userMap.get(Number(payment.sponsorId)) || null;
+          const tx = payment.transactionId
+            ? transactionMap.get(String(payment.transactionId))
+            : null;
+
+          return {
+            ...payment,
+            user,
+            creditedAmount: Number(payment.dailyAmount || 0),
+            walletBalanceAfter: tx
+              ? toNumber(tx.walletBalance)
+              : null,
+            transactionStatus: tx?.status || "not_found"
+          };
+        })
+      });
+
+    } catch (error) {
+      console.error(
+        "Year Ending  Payment History Error:",
+        error
+      );
+
+      return res.status(500).json({
+        success: false,
+        message: "Unable to load payment history."
+      });
+    }
+  }
+);
 
 
 

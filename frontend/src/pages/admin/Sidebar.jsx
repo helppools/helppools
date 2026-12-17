@@ -179,6 +179,21 @@ const Sidebar = () => {
             <NavLink to={`${BASE_PATH}/fast-track-progress`} className={linkClass} onClick={(e) => handleNavClick(e, `${BASE_PATH}/fast-track-progress`)}>
               <Timer className="inline-block mr-2 text-indigo-500" size={16} style={{ verticalAlign: 'text-bottom' }} /> Royalty offer
             </NavLink>
+
+            <NavLink
+  to={`${BASE_PATH}/year-ending-fast-track`}
+  className={linkClass}
+  onClick={(e) =>
+    handleNavClick(e, `${BASE_PATH}/year-ending-fast-track`)
+  }
+>
+  <Activity
+    className="inline-block mr-2 text-emerald-600"
+    size={16}
+    style={{ verticalAlign: 'text-bottom' }}
+  />
+  Year Ending Fast Track
+</NavLink>
             
             <NavLink to={`${BASE_PATH}/wallet-direct-stats`} className={linkClass} onClick={(e) => handleNavClick(e, `${BASE_PATH}/wallet-direct-stats`)}>
               <FaChartPie className="inline-block mr-2 text-purple-500" /> Wallet & Directs

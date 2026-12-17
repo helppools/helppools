@@ -27,6 +27,11 @@ const {
   startPromoDemoWithdrawalCron
 } = require("./cron/promoDemoWithdrawalCron");
 
+// Year Ending Fast Track Offer Cron
+const {
+  startYearEndingFastTrackCron
+} = require("./cron/yearEndingFastTrackCron");
+
 
 // Demo Community Counter
 const DemoCounter = require('./models/DemoCounter');
@@ -254,6 +259,12 @@ if (typeof startPromoDemoWithdrawalCron === 'function') {
     console.log("✅ Promo Demo Withdrawal Cron Started");
 }
 
+
+// Year Ending Fast Track Offer
+if (typeof startYearEndingFastTrackCron === "function") {
+    startYearEndingFastTrackCron();
+    console.log("✅ Year Ending Fast Track Cron Started");
+}
 
         // Start Demo Counter
         await startDemoCounter();

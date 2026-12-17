@@ -3218,66 +3218,81 @@ const closeYearEndingOffer = () => {
     }}
   >
     {/* Member Details */}
+   
+{/* Member Details */}
+<div
+  className="hp-member-info"
+  style={{
+    display: 'flex',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '12px',
+    width: '100%',
+    minWidth: 0,
+    flexWrap: 'nowrap'
+  }}
+>
+  {/* User Name */}
+  <div
+    style={{
+      minWidth: 0,
+      flex: '1 1 0'
+    }}
+  >
     <div
-      className="hp-member-info"
+      className="hp-member-label"
       style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: '15px',
-        width: '100%',
-        minWidth: 0,
-        flexWrap: 'wrap'
+        fontSize: '11px',
+        fontWeight: 700,
+        letterSpacing: '1px',
+        marginBottom: '7px',
+        opacity: 0.8,
+        whiteSpace: 'nowrap'
       }}
     >
-      {/* User Name */}
-      <div style={{ minWidth: 0, flex: '1 1 150px' }}>
-        <div
-          className="hp-member-label"
-          style={{
-            fontSize: '11px',
-            fontWeight: 700,
-            letterSpacing: '1.5px',
-            marginBottom: '7px',
-            opacity: 0.8
-          }}
-        >
-          MEMBER ACCOUNT
-        </div>
+      MEMBER ACCOUNT
+    </div>
 
-        <div
-          className="hp-member-name"
-          style={{
-            fontSize: '22px',
-            fontWeight: 800,
-            lineHeight: 1.3,
-            overflowWrap: 'anywhere'
-          }}
-        >
-          {displayName}
-        </div>
-      </div>
-
-      {/* User ID */}
-      <div
-        className="hp-member-id"
-        style={{
-          flexShrink: 0,
-          whiteSpace: 'nowrap',
-          textAlign: 'right',
-          fontSize: '18px',
-          fontWeight: 900,
-          letterSpacing: '0.6px',
-          padding: '9px 13px',
-          borderRadius: '10px',
-          background: 'rgba(255,255,255,0.12)'
-        }}
-      >
-        User ID: {user.userId}
-      </div>
+    <div
+      className="hp-member-name"
+      style={{
+        fontSize: '22px',
+        fontWeight: 900,
+        lineHeight: 1.3,
+        overflowWrap: 'anywhere'
+      }}
+    >
+      {displayName}
     </div>
   </div>
+
+  {/* User ID */}
+  <div
+    className="hp-member-id"
+    style={{
+      flexShrink: 0,
+      whiteSpace: 'nowrap',
+      textAlign: 'right',
+      fontSize: 'clamp(12px, 3.5vw, 18px)',
+      fontWeight: 900,
+      letterSpacing: '0.4px',
+      padding: '9px 11px',
+      borderRadius: '10px',
+      background: 'rgba(255,255,255,0.12)'
+    }}
+  >
+    User ID: {user.userId}
+  </div>
+</div>
+
+  </div>
 </section>
+
+ <section className="hp-section">
+  <TelegramButton />
+</section>
+
 
 
 {/* COMMUNITY OVERVIEW */}
@@ -3308,10 +3323,7 @@ const closeYearEndingOffer = () => {
           </div>
         </section>
 
-        <section className="hp-section">
-  <TelegramButton />
-</section>
-
+       
         {/* ROYALTY OFFER */}
 {/* ROYALTY OFFER */}
 <section className="hp-section">

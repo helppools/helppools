@@ -362,6 +362,41 @@ totalRecycleDirectIncome: {
       type: Number,
       default: 0
     },
+    // ==========================================
+// YEAR ENDING FAST TRACK PAYMENT TRACKING
+// ==========================================
+yearEndingFastTrackPayments: {
+  type: [
+    {
+      dayKey: {
+        type: String,
+        required: true
+      },
+      directCount: {
+        type: Number,
+        required: true
+      },
+      dailyAmount: {
+        type: Number,
+        required: true
+      },
+      transactionId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Transaction",
+        required: true
+      },
+      walletBalanceAfter: {
+        type: Number,
+        required: true
+      },
+      paidAt: {
+        type: Date,
+        required: true
+      }
+    }
+  ],
+  default: []
+},
 
     claimedRewards: {
       type: [Number],
@@ -601,7 +636,10 @@ packageProgressVersion: {
   {
     timestamps: true
   }
+
+  
 );
+
 
 // ==========================================
 // INDEXES

@@ -99,6 +99,12 @@ router.use('/community', require('./community'));
  router.use('/community', require('./communityRoutes'));
  router.use("/royalty", require("./royaltyRoutes"));
 // 🎥 User Promo Video Route
+
+// NEW YEAR ENDING FAST TRACK ADMIN ROUTE
+router.use(
+  "/admin/year-ending-fast-track",
+  require("./yearEndingFastTrack")
+);
  
 // 🌐 Root test
 router.get('/', (req, res) => {

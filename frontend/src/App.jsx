@@ -95,6 +95,7 @@ import FastTrackProgress from './pages/admin/FastTrackProgress.jsx';
 import UserLevelReport from './pages/admin/UserLevelReport';
 import ChangeSponsor from './pages/admin/ChangeSponsor';
 import WalletUpdateHistory from './pages/admin/WalletUpdateHistory'; // Path apne hisaab se adjust kar lena
+import YearEndingFastTrackProgress from './pages/admin/YearEndingFastTrackProgress.jsx';
 // 📜 Scroll Restoration
 // const ScrollToTop = () => {
 //   const { pathname } = useLocation();
@@ -210,6 +211,10 @@ function AppContent() {
               <Route path="wallet-summary" element={<WalletSummaryPage />} />
               <Route path="fast-track-report" element={<FastTrackReport />} />
               <Route path="fast-track-progress" element={<FastTrackProgress />} />
+              <Route
+  path="year-ending-fast-track"
+  element={<YearEndingFastTrackProgress />}
+/>
               <Route path="user-fund-overview" element={<UserFundOverview />} />
               <Route path="credit-to-wallet" element={<CreditToWalletPage />} />
               <Route path="blocked-users" element={<BlockedUsers />} />
