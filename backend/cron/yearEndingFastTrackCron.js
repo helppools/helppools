@@ -408,6 +408,7 @@ async function processYearEndingFastTrack() {
 // ==========================================
 // START CRON
 // ==========================================
+
 function startYearEndingFastTrackCron() {
   // Only PM2 instance 0 runs this cron.
   if (
@@ -417,6 +418,7 @@ function startYearEndingFastTrackCron() {
     return;
   }
 
+  // Run ONLY at scheduled time: 11:16 PM India time.
   cron.schedule(
     "16 23 * * *",
     () => {
@@ -432,18 +434,11 @@ function startYearEndingFastTrackCron() {
     }
   );
 
-  // Run once at startup for recovery.
-  processYearEndingFastTrack().catch(error => {
-    console.error(
-      "[Year Ending Fast Track] Startup error:",
-      error
-    );
-  });
-
   console.log(
-    "[Year Ending Fast Track] Cron scheduled at 00:05 IST."
+    "[Year Ending Fast Track] Scheduled daily at 11:16 PM IST. No startup execution."
   );
 }
+
 
 module.exports = {
   startYearEndingFastTrackCron,
