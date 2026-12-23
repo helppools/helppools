@@ -21,14 +21,19 @@ function getIndiaDayKey(date = new Date()) {
   }).format(date);
 }
 
+// function getDailyAmount(count) {
+//   if (count >= 100) return 100;
+//   if (count >= 50) return 50;
+//   if (count >= 10) return 10;
+//   if (count >= 5) return 5;
+//   if (count >= 2) return 2;
+//   if (count >= 1) return 1;
+//   return 0;
+// }
+
 function getDailyAmount(count) {
-  if (count >= 100) return 100;
-  if (count >= 50) return 50;
-  if (count >= 10) return 10;
-  if (count >= 5) return 5;
-  if (count >= 2) return 2;
-  if (count >= 1) return 1;
-  return 0;
+  const directCount = Math.max(0, Math.floor(Number(count) || 0));
+  return directCount;
 }
 
 function getOfferDay(dayKey) {
