@@ -55,9 +55,9 @@ const allowedOrigins = [
     'http://127.0.0.1:5173',
     'http://good.localhost:5173',
 
-    'https://helpingpools.online',
-    'https://www.helpingpools.online',
-    'https://good.helpingpools.online'
+    'https://helpingpools.live',
+    'https://www.helpingpools.live',
+    'https://good.helpingpools.live'
 ];
 
 app.use(cors({

@@ -411,7 +411,7 @@ await sendEmail({
                                 <!-- LOGIN BUTTON -->
                                 <div style="text-align:center;margin:30px 0;">
 
-                                    <a href="https://helpingpools.online/login"
+                                    <a href="https://helpingpools.live/login"
                                         style="display:inline-block;background:#087443;color:#ffffff;text-decoration:none;padding:15px 35px;border-radius:8px;font-size:16px;font-weight:bold;">
                                         🚀 Login to Your Account
                                     </a>
@@ -458,9 +458,9 @@ await sendEmail({
 
                                 <p style="margin:0;font-size:12px;color:#b7cbbd;">
                                     Website:
-                                    <a href="https://helpingpools.online"
+                                    <a href="https://helpingpools.live"
                                         style="color:#ffffff;text-decoration:none;">
-                                        helpingpools.online
+                                        helpingpools.live
                                     </a>
                                 </p>
 
@@ -669,10 +669,10 @@ router.post('/forgot-password', checkFeature(), async (req, res) => {
     await user.save();
 
     const loginResetLink =
-      `https://helpingpools.online/reset-password/${loginResetToken}`;
+      `https://helpingpools.live/reset-password/${loginResetToken}`;
 
     const transactionResetLink =
-      `https://helpingpools.online/reset-transaction-password/${transactionResetToken}`;
+      `https://helpingpools.live/reset-transaction-password/${transactionResetToken}`;
 
     // Escape name for HTML email
     const safeName = String(user.name || 'Member').replace(
@@ -976,7 +976,7 @@ User ID: ${user.userId}
 If you did not make this change, contact support immediately.
 
 Login:
-https://helpingpools.online/login
+https://helpingpools.live/login
         `,
 
         html: `
@@ -1009,7 +1009,7 @@ https://helpingpools.online/login
               <strong>User ID:</strong> ${user.userId}
             </p>
 
-            <a href="https://helpingpools.online/login"
+            <a href="https://helpingpools.live/login"
               style="
                 display:inline-block;
                 padding:14px 25px;
@@ -1153,7 +1153,7 @@ If you did not make this change, contact support immediately.
               Never share it with anyone.
             </p>
 
-            <a href="https://helpingpools.online/login"
+            <a href="https://helpingpools.live/login"
               style="
                 display:inline-block;
                 padding:14px 25px;
