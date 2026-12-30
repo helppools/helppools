@@ -2059,6 +2059,28 @@ if (Number(packageAmount) === 30) {
     );
   }
 
+  // ==========================================
+  // FIX: UPDATE EXISTING STAGE 5 TIMER
+  // ==========================================
+
+  else {
+    // Update direct count without resetting timer
+    stage5Timer.matchingDirects = matchingDirects;
+
+    // Check whether timer has expired
+    if (
+      stage5Timer.startedAt &&
+      stage5Timer.endsAt &&
+      now >= new Date(stage5Timer.endsAt)
+    ) {
+      stage5Timer.completed = true;
+    }
+
+    await stage5Timer.save();
+  }
+
+
+
   // Stage 5 ke baad existing sequential logic
   // Stage 6-14 ko handle karega.
    // Stage 6-14: existing sequential timer logic
