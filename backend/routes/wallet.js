@@ -1695,10 +1695,7 @@ if (
 
     if (data.requested > remaining) {
       throw new Error(
-        `Package $${subscription.packageAmount} cumulative cap exceeded. ` +
-        `Cap: $${cap.toFixed(2)}, ` +
-        `Used: $${alreadyUsed.toFixed(2)}, ` +
-        `Remaining: $${remaining.toFixed(2)}, ` +
+         `Remaining: $${remaining.toFixed(2)}, ` +
         `Requested: $${data.requested.toFixed(2)}.`
       );
     }
