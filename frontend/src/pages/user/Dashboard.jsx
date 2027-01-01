@@ -2287,7 +2287,7 @@ import SpinnerOverlay from "../../components/common/SpinnerOverlay";
 import SuccessModal from "../../components/modals/SuccessModal";
 import TelegramPopup from "../../components/TelegramPopup";
 import TelegramButton from "../../components/TelegramButton";
-import YearEndingOfferPopup from "../../components/YearEndingOfferPopup";
+// import YearEndingOfferPopup from "../../components/YearEndingOfferPopup";
 import AllWithdrawals from "./AllWithdrawals";
 
 const Dashboard = ({ setModalState }) => {
@@ -2295,7 +2295,7 @@ const Dashboard = ({ setModalState }) => {
 
   const [walletRefreshKey, setWalletRefreshKey] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [showYearEndingOffer, setShowYearEndingOffer] = useState(false);
+  // const [showYearEndingOffer, setShowYearEndingOffer] = useState(false);
 
   const [totalRealUsers, setTotalRealUsers] = useState(0);
   const [globalFakeCount, setGlobalFakeCount] = useState(0);
@@ -2473,11 +2473,11 @@ const interval = setInterval(() => {
   // YEAR ENDING OFFER POPUP
 
 // YEAR ENDING OFFER POPUP - SHOW EVERY TIME DASHBOARD OPENS
-useEffect(() => {
-  if (user?.userId) {
-    setShowYearEndingOffer(true);
-  }
-}, [user?.userId]);
+// useEffect(() => {
+//   if (user?.userId) {
+//     setShowYearEndingOffer(true);
+//   }
+// }, [user?.userId]);
 
 const closeYearEndingOffer = () => {
   setShowYearEndingOffer(false);
@@ -2520,11 +2520,11 @@ const closeYearEndingOffer = () => {
 
   return (
     <div className="hp-dashboard">
-      {showYearEndingOffer && (
+      {/* {showYearEndingOffer && (
   <YearEndingOfferPopup
     onClose={closeYearEndingOffer}
   />
-)}
+)} */}
 
       <style>{`
         .hp-dashboard {

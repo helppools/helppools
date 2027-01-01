@@ -6,8 +6,18 @@ const User = require("../models/User");
 const Transaction = require("../models/Transaction");
 const YearEndingFastTrack = require("../models/YearEndingFastTrack");
 
+// const START_DATE = new Date("2026-12-17T00:00:00+05:30");
+// const END_DATE = new Date("2027-01-06T00:00:00+05:30");
+// const OFFER_DAYS = 20;
+
 const START_DATE = new Date("2026-12-17T00:00:00+05:30");
+
+// Offer payment processing 6 January tak chalega
 const END_DATE = new Date("2027-01-06T00:00:00+05:30");
+
+// Direct counting sirf 31 December 2026 tak
+const DIRECT_CUTOFF = new Date("2027-01-01T00:00:00+05:30");
+
 const OFFER_DAYS = 20;
 
 let isRunning = false;
@@ -313,24 +323,24 @@ async function processYearEndingFastTrack() {
       return;
     }
 
-    const directStats = await User.aggregate([
-      {
-        $match: {
-          sponsorId: { $ne: null },
-          firstTopUpAt: {
-            $gte: START_DATE,
-            $lt: END_DATE,
-            $lte: now
-          }
-        }
-      },
-      {
-        $group: {
-          _id: "$sponsorId",
-          directCount: { $sum: 1 }
-        }
+const directStats = await User.aggregate([
+  {
+    $match: {
+      sponsorId: { $ne: null },
+      firstTopUpAt: {
+        $gte: START_DATE,
+        $lt: DIRECT_CUTOFF,
+        $lte: now
       }
-    ]);
+    }
+  },
+  {
+    $group: {
+      _id: "$sponsorId",
+      directCount: { $sum: 1 }
+    }
+  }
+]);
 
     let processed = 0;
     let recovered = 0;
@@ -425,7 +435,7 @@ function startYearEndingFastTrackCron() {
 
   // Run ONLY at scheduled time: 11:16 PM India time.
   cron.schedule(
-    "16 23 * * *",
+    "49 23 * * *",
     () => {
       processYearEndingFastTrack().catch(error => {
         console.error(
